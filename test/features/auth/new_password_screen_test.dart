@@ -7,18 +7,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'auth_fakes.dart';
 
 Future<void> _pump(WidgetTester t, AuthHarness h, {VoidCallback? onOk}) =>
-    t.pumpWidget(MaterialApp(
+    t.pumpWidget(authApp(
       home: NewPasswordScreen(
         authSession: h.session,
         email: 'a@b.mx',
         onAuthenticated: onOk ?? () {},
+        onBack: () {},
       ),
     ));
 
-/// Requisito cumplido <=> su indicador expone `Semantics(checked: true)`
-/// o el key `<id>_ok` (S: confirmar mecanismo con mobile-flutter-dev).
-bool _met(WidgetTester t, String id) =>
-    t.any(find.byKey(Key('auth_policy_${id}_ok')));
+/// Requisito cumplido <=> su fila muestra el icono de check.
+bool _met(WidgetTester t, String id) => t.any(find.descendant(
+    of: find.byKey(Key('auth_policy_$id')), matching: find.byIcon(Icons.check_circle)));
+
+Future<void> _type(WidgetTester t, String pwd, {String? confirm}) async {
+  await t.enterText(find.byKey(const Key('auth_new_password')), pwd);
+  await t.enterText(find.byKey(const Key('auth_new_password_confirm')), confirm ?? pwd);
+  await t.pump();
+}
 
 void main() {
   testWidgets('PWD-01 cada requisito se marca en vivo', (t) async {
@@ -50,9 +56,9 @@ void main() {
     testWidgets('PWD-02 "$bad" no envía', (t) async {
       final h = AuthHarness();
       await _pump(t, h);
-      await t.enterText(find.byKey(const Key('auth_new_password')), bad);
+      await _type(t, bad);
       await t.tap(find.byKey(const Key('auth_submit')), warnIfMissed: false);
-      await t.pumpAndSettle();
+      await t.settle();
       expect(h.repo.calls, isEmpty);
     });
   }
@@ -61,20 +67,30 @@ void main() {
     final h = AuthHarness();
     var ok = false;
     await _pump(t, h, onOk: () => ok = true);
-    await t.enterText(find.byKey(const Key('auth_new_password')), 'Nueva123!');
+    await _type(t, 'Nueva123!');
     await t.tap(find.byKey(const Key('auth_submit')));
-    await t.pumpAndSettle();
+    await t.settle();
     expect(h.repo.calls, ['completeNewPassword:Nueva123!']);
     expect(h.profileCalls, hasLength(1));
     expect(ok, isTrue);
   });
 
+  testWidgets('PWD-04 confirmación distinta -> aviso y envío deshabilitado', (t) async {
+    final h = AuthHarness();
+    await _pump(t, h);
+    await _type(t, 'Nueva123!', confirm: 'Otra1234!');
+    expect(find.byKey(const Key('auth_mismatch')), findsOneWidget);
+    await t.tap(find.byKey(const Key('auth_submit')), warnIfMissed: false);
+    await t.settle();
+    expect(h.repo.calls, isEmpty);
+  });
+
   testWidgets('PWD-05 invalidPassword del pool -> error y permanece', (t) async {
     final h = AuthHarness()..repo.newPasswordError = const AuthException(AuthErrorCode.invalidPassword);
     await _pump(t, h);
-    await t.enterText(find.byKey(const Key('auth_new_password')), 'Nueva123!');
+    await _type(t, 'Nueva123!');
     await t.tap(find.byKey(const Key('auth_submit')));
-    await t.pumpAndSettle();
+    await t.settle();
     expect(find.byKey(const Key('auth_error')), findsOneWidget);
     expect(find.byType(NewPasswordScreen), findsOneWidget);
   });
@@ -82,9 +98,9 @@ void main() {
   testWidgets('PWD-06 error de red -> mensaje, sin crash', (t) async {
     final h = AuthHarness()..repo.newPasswordError = const AuthException(AuthErrorCode.network);
     await _pump(t, h);
-    await t.enterText(find.byKey(const Key('auth_new_password')), 'Nueva123!');
+    await _type(t, 'Nueva123!');
     await t.tap(find.byKey(const Key('auth_submit')));
-    await t.pumpAndSettle();
+    await t.settle();
     expect(find.byKey(const Key('auth_error')), findsOneWidget);
     expect(t.takeException(), isNull);
   });

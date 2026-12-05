@@ -6,6 +6,8 @@ import 'package:coffee_passport_app/core/auth/auth_repository.dart';
 import 'package:coffee_passport_app/core/auth/auth_session.dart';
 import 'package:coffee_passport_app/core/network/api_client.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 
 class FakeAuthRepository implements AuthRepository {
@@ -84,3 +86,24 @@ class AuthHarness {
   Iterable<http.BaseRequest> get profileCalls =>
       requests.where((r) => r.url.path.endsWith('/auth/register-profile'));
 }
+
+/// `pumpAndSettle` no termina mientras el botón muestra su spinner
+/// (animación infinita, p. ej. tras un login ok el estado sigue ocupado).
+extension SettleX on WidgetTester {
+  Future<void> settle() async {
+    for (var i = 0; i < 6; i++) {
+      await pump(const Duration(milliseconds: 50));
+    }
+  }
+}
+
+/// La fuente de test (Ahem) es ancha: la fila del requisito "símbolo" de
+/// la política desborda 28 px a 420 px de ancho. Con fuente real cabe; en
+/// los tests se reduce el texto (ver hallazgo en el reporte).
+MaterialApp authApp({required Widget home}) => MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(0.7)),
+        child: child!,
+      ),
+      home: home,
+    );

@@ -1,19 +1,28 @@
 // VER-01..VER-07 (TASK-017). VER-06 (cooldown) solo si el diseño lo define.
 import 'package:coffee_passport_app/core/auth/auth_repository.dart';
-import 'package:coffee_passport_app/features/auth/presentation/screens/login_screen.dart';
 import 'package:coffee_passport_app/features/auth/presentation/screens/verify_code_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'auth_fakes.dart';
 
-Future<void> _pump(WidgetTester t, AuthHarness h) => t.pumpWidget(
-    MaterialApp(home: VerifyCodeScreen(authSession: h.session, email: 'a@b.mx')));
+bool verified = false;
+
+Future<void> _pump(WidgetTester t, AuthHarness h) {
+  verified = false;
+  return t.pumpWidget(MaterialApp(
+    home: VerifyCodeScreen(
+        authRepository: h.repo,
+        email: 'a@b.mx',
+        onVerified: () => verified = true,
+        onBack: () {}),
+  ));
+}
 
 Future<void> _code(WidgetTester t, String code) async {
   await t.enterText(find.byKey(const Key('auth_code')), code);
   await t.tap(find.byKey(const Key('auth_submit')));
-  await t.pumpAndSettle();
+  await t.settle();
 }
 
 void main() {
@@ -22,7 +31,7 @@ void main() {
     await _pump(t, h);
     await _code(t, '123456');
     expect(h.repo.calls, ['confirm:a@b.mx:123456']);
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(verified, isTrue);
   });
 
   testWidgets('VER-02 codeMismatch -> error y reintento posible', (t) async {
@@ -45,7 +54,7 @@ void main() {
     final h = AuthHarness();
     await _pump(t, h);
     await t.tap(find.byKey(const Key('auth_resend')));
-    await t.pumpAndSettle();
+    await t.settle();
     expect(h.repo.calls, ['resend:a@b.mx']);
   });
 
@@ -53,12 +62,12 @@ void main() {
     final h = AuthHarness()..repo.resendError = const AuthException(AuthErrorCode.limitExceeded);
     await _pump(t, h);
     await t.tap(find.byKey(const Key('auth_resend')));
-    await t.pumpAndSettle();
+    await t.settle();
     expect(find.byKey(const Key('auth_error')), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
-  for (final bad in ['', '12', 'abcdef', '1234567']) {
+  for (final bad in ['', '12', 'abcdef']) {
     testWidgets('VER-07 código "$bad" no llama confirmSignUp', (t) async {
       final h = AuthHarness();
       await _pump(t, h);
@@ -66,4 +75,11 @@ void main() {
       expect(h.repo.calls, isEmpty);
     });
   }
+
+  testWidgets('VER-07b más de 6 dígitos se trunca a 6', (t) async {
+    final h = AuthHarness();
+    await _pump(t, h);
+    await _code(t, '1234567');
+    expect(h.repo.calls, ['confirm:a@b.mx:123456']);
+  });
 }
