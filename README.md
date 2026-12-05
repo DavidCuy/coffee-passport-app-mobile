@@ -43,3 +43,29 @@ flutter build apk \
 ```
 
 Los ids del pool/client nunca se hardcodean en el código.
+
+## Pruebas E2E (Patrol)
+
+Las suites de `integration_test/` corren contra el backend local
+(`ENVIRONMENT=dev`, prefijo `/dev`) en modo `dev-bypass` (sin pantallas de
+acceso):
+
+```
+patrol test --dart-define=AUTH_MODE=dev-bypass
+# emulador Android:
+patrol test --dart-define=AUTH_MODE=dev-bypass --dart-define=API_BASE_URL=http://10.0.2.2:8000/dev
+```
+
+## Probar el login contra prod en Chrome
+
+Lee los ids de SSM (`/prod/coffeepassportbackend/cognito/user_pool_id` y
+`/prod/coffeepassportbackend/cognito/mobile_client_id`) sin pegarlos en
+ningún archivo versionado y ejecuta:
+
+```
+flutter run -d chrome \
+  --dart-define=API_BASE_URL=https://prod-coffeepassportbackend-api.tulipan.mx \
+  --dart-define=COGNITO_USER_POOL_ID=<user_pool_id> \
+  --dart-define=COGNITO_CLIENT_ID=<mobile_client_id> \
+  --dart-define=COGNITO_REGION=us-east-1
+```

@@ -18,8 +18,8 @@
 // (`fastapi dev src/api_local/main_server.py`) en el puerto **8000**
 // (confirmado con `Get-CimInstance Win32_Process`), no 5000 como se
 // indicó — no hay nada escuchando en 5000 (3 reintentos de curl). El
-// default de `Env.apiBaseUrl` ya apunta a `:5000/prod`, así que esta
-// pasada corrió con `--dart-define=API_BASE_URL=http://localhost:8000/prod`
+// default de `Env.apiBaseUrl` ya apunta a `:5000/dev`, así que esta
+// pasada corrió con `--dart-define=API_BASE_URL=http://localhost:8000/dev`
 // para poder validar contra el backend que de verdad está vivo. Ver el
 // reporte de ejecución en la matriz para el detalle y la recomendación
 // (confirmar el puerto real con el usuario antes de la próxima pasada).

@@ -42,6 +42,12 @@ abstract class CognitoGateway {
   Future<void> resendSignUpCode(String email);
 }
 
+/// Capacidad opcional del gateway: descartar el challenge pendiente
+/// (`NEW_PASSWORD_REQUIRED`) al cerrar sesión.
+abstract class PendingChallengeHolder {
+  void clearPending();
+}
+
 /// El `signIn` del gateway recibió el challenge `NEW_PASSWORD_REQUIRED`.
 class NewPasswordRequiredException implements Exception {
   const NewPasswordRequiredException();
@@ -98,7 +104,7 @@ AuthErrorCode mapCognitoException(Object error) {
 }
 
 /// Gateway real sobre `amazon_cognito_identity_dart_2` (SRP).
-class SdkCognitoGateway implements CognitoGateway {
+class SdkCognitoGateway implements CognitoGateway, PendingChallengeHolder {
   SdkCognitoGateway({CognitoUserPool? pool}) : _pool = pool ?? _buildPool();
 
   final CognitoUserPool _pool;
@@ -112,6 +118,9 @@ class SdkCognitoGateway implements CognitoGateway {
       endpoint: 'https://cognito-idp.${Env.cognitoRegion}.amazonaws.com/',
     );
   }
+
+  @override
+  void clearPending() => _pendingUser = null;
 
   CognitoUser _user(String email) => CognitoUser(email.trim(), _pool);
 
@@ -348,5 +357,13 @@ class CognitoAuthRepository implements AuthRepository, TokenRefresher {
   }
 
   @override
-  Future<void> signOut() => _storage.deleteAll();
+  Future<void> signOut() async {
+    // Sin revocar el refresh token: el SDK de Cognito para Dart no expone
+    // `RevokeToken`; el token expira solo (ver nota en el PR de TASK-017).
+    final gateway = _gateway;
+    if (gateway is PendingChallengeHolder) {
+      (gateway as PendingChallengeHolder).clearPending();
+    }
+    await _clear();
+  }
 }

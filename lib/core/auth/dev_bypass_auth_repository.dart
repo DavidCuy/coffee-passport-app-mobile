@@ -1,29 +1,36 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../config/env.dart';
 import 'auth_repository.dart';
-import 'dev_auth_local_datasource.dart';
 
 /// Solo desarrollo/E2E, sin UI: el "access token" es el sub de prueba que
 /// el `ApiClient` manda como `X-Auth-User-Sub` al backend local con
 /// `DEV_AUTH_BYPASS=true`. Se elige únicamente con
 /// `--dart-define=AUTH_MODE=dev-bypass` y se ignora en release (ver
 /// `Env.resolveAuthMode`). El sub sale de `shared_preferences` (clave
-/// `dev_auth_user_sub`, que siembra QA) o de `DEV_AUTH_SUB`.
+/// [devAuthSubKey], que siembra QA) o de `DEV_AUTH_SUB`.
 class DevBypassAuthRepository implements AuthRepository {
   DevBypassAuthRepository({
-    DevAuthLocalDatasource? datasource,
+    SharedPreferencesAsync? preferences,
     String? fallbackSub,
-  }) : _datasource = datasource ?? DevAuthLocalDatasource(),
+  }) : _preferences = preferences ?? SharedPreferencesAsync(),
        _fallbackSub = fallbackSub ?? Env.devAuthSub;
 
-  final DevAuthLocalDatasource _datasource;
+  /// Clave que siembra QA (`integration_test/common/dev_auth.dart`).
+  static const String devAuthSubKey = 'dev_auth_user_sub';
+
+  final SharedPreferencesAsync _preferences;
   final String _fallbackSub;
 
   @override
-  Future<String?> currentAccessToken() async =>
-      await _datasource.getDevSub() ?? _fallbackSub;
+  Future<String?> currentAccessToken() async {
+    final saved = await _preferences.getString(devAuthSubKey);
+    if (saved == null || saved.trim().isEmpty) return _fallbackSub;
+    return saved;
+  }
 
   @override
-  Future<void> signOut() => _datasource.clearDevSub();
+  Future<void> signOut() => _preferences.remove(devAuthSubKey);
 
   static Never _unsupported() => throw UnsupportedError(
     'AUTH_MODE=dev-bypass no tiene registro/login: usa Cognito.',

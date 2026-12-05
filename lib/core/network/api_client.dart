@@ -41,6 +41,7 @@ class ApiClient {
     http.Client? httpClient,
     AuthRepository? authRepository,
     String? authMode,
+    this.onSessionExpired,
   }) : _httpClient = httpClient ?? http.Client(),
        _auth = authRepository ?? createAuthRepository(),
        _authMode = authMode ?? Env.authMode;
@@ -48,6 +49,12 @@ class ApiClient {
   final http.Client _httpClient;
   final AuthRepository _auth;
   final String _authMode;
+
+  /// Se invoca (una vez por request) cuando la sesión caducó y no se pudo
+  /// refrescar; la app cierra sesión y lleva al login. Es el único punto
+  /// donde se captura [SessionExpiredException] de forma centralizada: la
+  /// excepción igual se relanza para que el caller corte su flujo.
+  final void Function()? onSessionExpired;
 
   Uri _resolve(String path, [Map<String, dynamic>? queryParameters]) {
     final base = Uri.parse(Env.apiBaseUrl);
@@ -103,6 +110,9 @@ class ApiClient {
         if (response.statusCode == 401) throw SessionExpiredException();
       }
       return response;
+    } on SessionExpiredException {
+      onSessionExpired?.call();
+      rethrow;
     } on ApiException {
       rethrow;
     } on Exception catch (e) {

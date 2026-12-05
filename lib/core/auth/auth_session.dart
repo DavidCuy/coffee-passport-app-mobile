@@ -11,9 +11,33 @@ class AuthSession {
   final AuthRepository authRepository;
   final ApiClient apiClient;
 
+  /// La contraseña nueva ya se aceptó en Cognito pero `register-profile`
+  /// falló: el reintento solo debe repetir el registro (el challenge ya
+  /// no existe).
+  bool _newPasswordDone = false;
+
   Future<void> signIn(String email, String password) async {
+    _newPasswordDone = false;
     await authRepository.signIn(email, password);
     await registerProfile(email);
+  }
+
+  /// Termina el primer login con contraseña temporal
+  /// (`AuthErrorCode.newPasswordRequired`) y pasa por el mismo
+  /// post-login que [signIn]: `register-profile`.
+  Future<void> completeNewPassword(String email, String newPassword) async {
+    if (!_newPasswordDone) {
+      await authRepository.completeNewPassword(newPassword);
+      _newPasswordDone = true;
+    }
+    await registerProfile(email);
+    _newPasswordDone = false;
+  }
+
+  /// Cierra sesión: borra tokens y cualquier challenge pendiente.
+  Future<void> signOut() {
+    _newPasswordDone = false;
+    return authRepository.signOut();
   }
 
   Future<void> registerProfile(String email) async {

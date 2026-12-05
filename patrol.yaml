@@ -17,13 +17,13 @@ android:
 ios:
   bundle_id: com.pasaportecafe.coffeePassportApp
 
-# Bug #4 (prefijo /prod faltante) resuelto en la 3ra pasada — el default
+# Bug #4 (prefijo de entorno faltante, hoy /dev) resuelto en la 3ra pasada — el default
 # de `Env.apiBaseUrl` ya no necesita `--dart-define` en el caso normal.
 #
 # Confirmado 6ta pasada (2026-08-02): el "5000" de la 5ta pasada fue un
 # error — puerto real del backend a mano (`fastapi dev`): 8000. Default
-# actual de `Env.apiBaseUrl`: http://localhost:8000/prod. Sólo hace
+# actual de `Env.apiBaseUrl`: http://localhost:8000/dev. Sólo hace
 # falta `--dart-define` si se corre contra un backend en otro host/puerto
 # (ej. emulador Android, physical device en la misma red):
-#   --dart-define=API_BASE_URL=http://10.0.2.2:8000/prod       (emulador Android)
-#   --dart-define=API_BASE_URL=http://192.168.x.x:8000/prod    (dispositivo físico en la misma red)
+#   --dart-define=API_BASE_URL=http://10.0.2.2:8000/dev       (emulador Android)
+#   --dart-define=API_BASE_URL=http://192.168.x.x:8000/dev    (dispositivo físico en la misma red)

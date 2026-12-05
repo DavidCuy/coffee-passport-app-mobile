@@ -3,7 +3,7 @@
 // Casos de test/e2e/test-matrices/diario-de-cata.md.
 // Agente QA Mobile — 1ra pasada (EJECUTADA), 2026-08-03/04.
 //
-// Contra el backend real (`http://localhost:8000/prod`, Docker,
+// Contra el backend real (`http://localhost:8000/dev`, Docker,
 // `docker-compose.local.yml`, imagen reconstruida con `/diary` +
 // `app_config` incluidos) — Postgres local con el schema aplicado
 // (`diary_entries`, changeset 012 + índice). Mismo criterio de
