@@ -8,7 +8,8 @@
 
 import 'dart:convert';
 
-import 'package:coffee_passport_app/core/auth/dev_auth_local_datasource.dart';
+import 'package:coffee_passport_app/core/auth/dev_bypass_auth_repository.dart';
+import 'package:coffee_passport_app/core/config/env.dart';
 import 'package:coffee_passport_app/core/brew/brew_method.dart';
 import 'package:coffee_passport_app/core/network/api_client.dart';
 import 'package:coffee_passport_app/features/lab/data/repositories/recipe_repository_impl.dart';
@@ -28,7 +29,8 @@ void main() {
     return RecipeRepositoryImpl(
       apiClient: ApiClient(
         httpClient: mockClient,
-        authDatasource: DevAuthLocalDatasource(),
+        authRepository: DevBypassAuthRepository(),
+        authMode: Env.modeDevBypass,
       ),
     );
   }

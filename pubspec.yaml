@@ -68,6 +68,8 @@ dependencies:
   # `AppDelegate.swift`). OSM no requiere key ni config nativa alguna.
   flutter_map: ^8.3.1
   latlong2: ^0.10.1
+  amazon_cognito_identity_dart_2: ^4.0.1
+  flutter_secure_storage: ^10.3.4
 
 dev_dependencies:
   flutter_test:
