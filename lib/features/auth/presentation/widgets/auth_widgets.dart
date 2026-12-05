@@ -208,7 +208,9 @@ class _PasswordFieldState extends State<PasswordField> {
         suffixIcon: IconButton(
           tooltip: _obscure ? 'Mostrar contraseña' : 'Ocultar contraseña',
           icon: Icon(
-            _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+            _obscure
+                ? Icons.visibility_outlined
+                : Icons.visibility_off_outlined,
           ),
           onPressed: () => setState(() => _obscure = !_obscure),
         ),
@@ -279,13 +281,15 @@ class _Rule extends StatelessWidget {
               color: met ? PassportColors.primary : PassportColors.textFaint,
             ),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                color: met
-                    ? PassportColors.textPrimary
-                    : PassportColors.textSecondary,
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: met
+                      ? PassportColors.textPrimary
+                      : PassportColors.textSecondary,
+                ),
               ),
             ),
           ],

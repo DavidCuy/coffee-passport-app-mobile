@@ -103,7 +103,6 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
                 controller: _code,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                maxLength: 6,
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _submit(),
                 decoration: authInputDecoration('Código de verificación'),

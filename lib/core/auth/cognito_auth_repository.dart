@@ -36,7 +36,10 @@ abstract class CognitoGateway {
 
   /// Responde el challenge `NEW_PASSWORD_REQUIRED` pendiente del último
   /// `signIn`.
-  Future<AuthTokens> completeNewPassword(String newPassword);
+  Future<AuthTokens> completeNewPassword(
+    String newPassword, {
+    Map<String, String>? attributes,
+  });
   Future<void> signUp(String email, String password, Map<String, String> attrs);
   Future<void> confirmSignUp(String email, String code);
   Future<void> resendSignUpCode(String email);
@@ -48,9 +51,18 @@ abstract class PendingChallengeHolder {
   void clearPending();
 }
 
+/// Capacidad opcional del repositorio: qué pide el challenge pendiente.
+abstract class NewPasswordChallengeInfo {
+  /// El pool exige `name` para completar `NEW_PASSWORD_REQUIRED`.
+  bool get newPasswordRequiresName;
+}
+
 /// El `signIn` del gateway recibió el challenge `NEW_PASSWORD_REQUIRED`.
 class NewPasswordRequiredException implements Exception {
-  const NewPasswordRequiredException();
+  const NewPasswordRequiredException([this.requiredAttributes = const []]);
+
+  /// Atributos que el pool exige en el challenge (p. ej. `name`).
+  final List<String> requiredAttributes;
 }
 
 /// Política del pool: >= 8 caracteres con mayúscula, minúscula, número y
@@ -150,9 +162,11 @@ class SdkCognitoGateway implements CognitoGateway, PendingChallengeHolder {
         throw const AuthException(AuthErrorCode.unknown, 'sin sesión');
       }
       return _tokens(session);
-    } on CognitoUserNewPasswordRequiredException {
+    } on CognitoUserNewPasswordRequiredException catch (e) {
       _pendingUser = user;
-      throw const NewPasswordRequiredException();
+      throw NewPasswordRequiredException([
+        for (final a in e.requiredAttributes ?? const []) a.toString(),
+      ]);
     } on CognitoUserConfirmationNecessaryException {
       throw CognitoClientException(
         'sin confirmar',
@@ -164,12 +178,18 @@ class SdkCognitoGateway implements CognitoGateway, PendingChallengeHolder {
   }
 
   @override
-  Future<AuthTokens> completeNewPassword(String newPassword) async {
+  Future<AuthTokens> completeNewPassword(
+    String newPassword, {
+    Map<String, String>? attributes,
+  }) async {
     final user = _pendingUser;
     if (user == null) {
       throw const AuthException(AuthErrorCode.unknown, 'sin challenge');
     }
-    final session = await user.sendNewPasswordRequiredAnswer(newPassword);
+    final session = await user.sendNewPasswordRequiredAnswer(
+      newPassword,
+      attributes,
+    );
     if (session == null) {
       throw const AuthException(AuthErrorCode.unknown, 'sin sesión');
     }
@@ -218,7 +238,8 @@ class SdkCognitoGateway implements CognitoGateway, PendingChallengeHolder {
 
 /// Auth real contra el pool único (client `mobile`, sin secret). Los
 /// tokens viven en `flutter_secure_storage`.
-class CognitoAuthRepository implements AuthRepository, TokenRefresher {
+class CognitoAuthRepository
+    implements AuthRepository, TokenRefresher, NewPasswordChallengeInfo {
   CognitoAuthRepository({
     CognitoGateway? gateway,
     FlutterSecureStorage? storage,
@@ -235,6 +256,11 @@ class CognitoAuthRepository implements AuthRepository, TokenRefresher {
   final CognitoGateway _gateway;
   final FlutterSecureStorage _storage;
   final DateTime Function() _clock;
+
+  List<String> _pendingRequired = const [];
+
+  @override
+  bool get newPasswordRequiresName => _pendingRequired.contains('name');
 
   AuthException _wrap(Object e) => e is AuthException
       ? e
@@ -299,25 +325,34 @@ class CognitoAuthRepository implements AuthRepository, TokenRefresher {
   Future<void> signIn(String email, String password) async {
     final AuthTokens tokens;
     try {
+      _pendingRequired = const [];
       tokens = await _gateway.signIn(email, password);
     } on Object catch (e) {
+      if (e is NewPasswordRequiredException) {
+        _pendingRequired = e.requiredAttributes;
+      }
       throw _wrap(e);
     }
     await _save(tokens);
   }
 
   @override
-  Future<void> completeNewPassword(String newPassword) async {
+  Future<void> completeNewPassword(String newPassword, {String? name}) async {
     if (!meetsPasswordPolicy(newPassword)) {
       throw const AuthException(AuthErrorCode.invalidPassword);
     }
     final AuthTokens tokens;
     try {
-      tokens = await _gateway.completeNewPassword(newPassword);
+      final trimmed = name?.trim() ?? '';
+      tokens = await _gateway.completeNewPassword(
+        newPassword,
+        attributes: trimmed.isEmpty ? null : {'name': trimmed},
+      );
     } on Object catch (e) {
       throw _wrap(e);
     }
     await _save(tokens);
+    _pendingRequired = const [];
   }
 
   @override
@@ -360,6 +395,7 @@ class CognitoAuthRepository implements AuthRepository, TokenRefresher {
   Future<void> signOut() async {
     // Sin revocar el refresh token: el SDK de Cognito para Dart no expone
     // `RevokeToken`; el token expira solo (ver nota en el PR de TASK-017).
+    _pendingRequired = const [];
     final gateway = _gateway;
     if (gateway is PendingChallengeHolder) {
       (gateway as PendingChallengeHolder).clearPending();

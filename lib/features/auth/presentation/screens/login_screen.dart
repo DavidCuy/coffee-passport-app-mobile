@@ -113,8 +113,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   autofillHints: const [AutofillHints.password],
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _submit(),
-                  validator: (v) =>
-                      (v == null || v.isEmpty) ? 'Ingresa tu contraseña.' : null,
+                  validator: (v) => (v == null || v.isEmpty)
+                      ? 'Ingresa tu contraseña.'
+                      : null,
                 ),
                 const SizedBox(height: 24),
                 AuthSubmitButton(

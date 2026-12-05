@@ -41,7 +41,7 @@ class FakeGateway implements CognitoGateway {
   }
 
   @override
-  Future<AuthTokens> completeNewPassword(String newPassword) async => next;
+  Future<AuthTokens> completeNewPassword(String newPassword, {Map<String, String>? attributes}) async => next;
 
   @override
   Future<void> signUp(String email, String password, Map<String, String> attrs) async {

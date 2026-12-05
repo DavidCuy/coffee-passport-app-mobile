@@ -22,6 +22,8 @@ Future<String?> _submit(WidgetTester t, AuthHarness h,
 }
 
 void main() {
+  setUp(tallViewSetUp);
+
   testWidgets('REG-01 signUp con name recortado -> verificación', (t) async {
     final h = AuthHarness();
     final e = await _submit(t, h);

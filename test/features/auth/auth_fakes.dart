@@ -44,8 +44,12 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> completeNewPassword(String newPassword) async {
-    calls.add('completeNewPassword:$newPassword');
+  Future<void> completeNewPassword(String newPassword, {String? name}) async {
+    calls.add(
+      name == null
+          ? 'completeNewPassword:$newPassword'
+          : 'completeNewPassword:$newPassword:$name',
+    );
     if (newPasswordError != null) throw newPasswordError!;
   }
 
@@ -97,13 +101,25 @@ extension SettleX on WidgetTester {
   }
 }
 
-/// La fuente de test (Ahem) es ancha: la fila del requisito "símbolo" de
-/// la política desborda 28 px a 420 px de ancho. Con fuente real cabe; en
-/// los tests se reduce el texto (ver hallazgo en el reporte).
-MaterialApp authApp({required Widget home}) => MaterialApp(
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(0.7)),
-        child: child!,
-      ),
-      home: home,
-    );
+MaterialApp authApp({required Widget home}) => MaterialApp(home: home);
+
+/// Viewport alto para que el botón de envío quede a la vista sin scroll.
+void tallView(WidgetTester t) {
+  t.view.physicalSize = const Size(800, 1800);
+  t.view.devicePixelRatio = 1.0;
+  addTearDown(t.view.reset);
+}
+
+/// Para `setUp`: mismo viewport alto en todos los tests del archivo.
+void tallViewSetUp() {
+  final view = TestWidgetsFlutterBinding.ensureInitialized()
+      .platformDispatcher
+      .views
+      .first;
+  view.physicalSize = const Size(800, 1800);
+  view.devicePixelRatio = 1.0;
+  addTearDown(() {
+    view.resetPhysicalSize();
+    view.resetDevicePixelRatio();
+  });
+}

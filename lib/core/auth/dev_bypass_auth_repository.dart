@@ -50,5 +50,6 @@ class DevBypassAuthRepository implements AuthRepository {
   Future<void> signIn(String email, String password) async => _unsupported();
 
   @override
-  Future<void> completeNewPassword(String newPassword) async => _unsupported();
+  Future<void> completeNewPassword(String newPassword, {String? name}) async =>
+      _unsupported();
 }

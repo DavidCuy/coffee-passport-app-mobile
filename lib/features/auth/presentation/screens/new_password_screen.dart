@@ -15,6 +15,7 @@ class NewPasswordScreen extends StatefulWidget {
     required this.email,
     required this.onAuthenticated,
     required this.onBack,
+    this.requiresName = false,
   });
 
   final AuthSession authSession;
@@ -24,6 +25,9 @@ class NewPasswordScreen extends StatefulWidget {
   /// Volver al login (p. ej. si el challenge ya no existe).
   final VoidCallback onBack;
 
+  /// El pool exige `name` (usuario creado por admin sin él).
+  final bool requiresName;
+
   @override
   State<NewPasswordScreen> createState() => _NewPasswordScreenState();
 }
@@ -31,6 +35,7 @@ class NewPasswordScreen extends StatefulWidget {
 class _NewPasswordScreenState extends State<NewPasswordScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _name = TextEditingController();
   bool _busy = false;
   String? _error;
 
@@ -38,11 +43,14 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
   void dispose() {
     _password.dispose();
     _confirm.dispose();
+    _name.dispose();
     super.dispose();
   }
 
   bool get _valid =>
-      meetsPasswordPolicy(_password.text) && _password.text == _confirm.text;
+      meetsPasswordPolicy(_password.text) &&
+      _password.text == _confirm.text &&
+      (!widget.requiresName || _name.text.trim().isNotEmpty);
 
   Future<void> _submit() async {
     if (_busy || !_valid) return;
@@ -54,6 +62,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
       await widget.authSession.completeNewPassword(
         widget.email,
         _password.text,
+        name: widget.requiresName ? _name.text.trim() : null,
       );
       if (!mounted) return;
       widget.onAuthenticated();
@@ -78,6 +87,17 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
       children: [
         if (_error != null)
           AuthBanner(key: const Key('auth_error'), message: _error!),
+        if (widget.requiresName) ...[
+          TextFormField(
+            key: const Key('auth_name'),
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            onChanged: (_) => setState(() {}),
+            decoration: authInputDecoration('Nombre'),
+          ),
+          const SizedBox(height: 16),
+        ],
         PasswordField(
           key: const Key('auth_new_password'),
           controller: _password,

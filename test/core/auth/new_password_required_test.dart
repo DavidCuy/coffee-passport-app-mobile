@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _Gateway implements CognitoGateway {
   String? completedWith;
+  Map<String, String>? completedAttrs;
+  List<String> required = const [];
   final tokens = AuthTokens(
     accessToken: 'access-n',
     idToken: 'id-n',
@@ -15,11 +17,12 @@ class _Gateway implements CognitoGateway {
 
   @override
   Future<AuthTokens> signIn(String email, String password) async =>
-      throw const NewPasswordRequiredException();
+      throw NewPasswordRequiredException(required);
 
   @override
-  Future<AuthTokens> completeNewPassword(String newPassword) async {
+  Future<AuthTokens> completeNewPassword(String newPassword, {Map<String, String>? attributes}) async {
     completedWith = newPassword;
+    completedAttrs = attributes;
     return tokens;
   }
 
@@ -50,6 +53,22 @@ void main() {
         (e) => e.code, 'code', AuthErrorCode.newPasswordRequired)),
     );
     expect(await storage.readAll(), isEmpty);
+  });
+
+  test('challenge con requiredAttributes [name] -> pide name y lo envía', () async {
+    gateway.required = ['name'];
+    await expectLater(repo.signIn('a@b.mx', 'Temp123!'), throwsA(isA<AuthException>()));
+    expect(repo.newPasswordRequiresName, isTrue);
+    await repo.completeNewPassword('Nueva123!', name: '  David Cuy ');
+    expect(gateway.completedAttrs, {'name': 'David Cuy'});
+    expect(repo.newPasswordRequiresName, isFalse);
+  });
+
+  test('challenge sin name requerido -> no pide ni envía atributos', () async {
+    await expectLater(repo.signIn('a@b.mx', 'Temp123!'), throwsA(isA<AuthException>()));
+    expect(repo.newPasswordRequiresName, isFalse);
+    await repo.completeNewPassword('Nueva123!');
+    expect(gateway.completedAttrs, isNull);
   });
 
   test('completeNewPassword termina el login y guarda tokens', () async {

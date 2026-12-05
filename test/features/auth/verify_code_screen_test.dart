@@ -26,6 +26,8 @@ Future<void> _code(WidgetTester t, String code) async {
 }
 
 void main() {
+  setUp(tallViewSetUp);
+
   testWidgets('VER-01 código correcto -> confirmSignUp y vuelta a login', (t) async {
     final h = AuthHarness();
     await _pump(t, h);
@@ -76,10 +78,10 @@ void main() {
     });
   }
 
-  testWidgets('VER-07b más de 6 dígitos se trunca a 6', (t) async {
+  testWidgets('VER-07b más de 6 dígitos se rechaza (sin maxLength)', (t) async {
     final h = AuthHarness();
     await _pump(t, h);
     await _code(t, '1234567');
-    expect(h.repo.calls, ['confirm:a@b.mx:123456']);
+    expect(h.repo.calls, isEmpty);
   });
 }

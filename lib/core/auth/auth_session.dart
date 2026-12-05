@@ -25,9 +25,13 @@ class AuthSession {
   /// Termina el primer login con contraseña temporal
   /// (`AuthErrorCode.newPasswordRequired`) y pasa por el mismo
   /// post-login que [signIn]: `register-profile`.
-  Future<void> completeNewPassword(String email, String newPassword) async {
+  Future<void> completeNewPassword(
+    String email,
+    String newPassword, {
+    String? name,
+  }) async {
     if (!_newPasswordDone) {
-      await authRepository.completeNewPassword(newPassword);
+      await authRepository.completeNewPassword(newPassword, name: name);
       _newPasswordDone = true;
     }
     await registerProfile(email);

@@ -48,7 +48,10 @@ abstract class AuthRepository {
   /// Termina el login pendiente tras `newPasswordRequired` y guarda los
   /// tokens. Valida la política del pool (>= 8, mayúscula, minúscula,
   /// número y símbolo) y lanza `invalidPassword` si no cumple.
-  Future<void> completeNewPassword(String newPassword);
+  ///
+  /// [name]: algunos usuarios creados por admin no lo tienen y el pool lo
+  /// exige en el challenge.
+  Future<void> completeNewPassword(String newPassword, {String? name});
 
   /// Access token vigente (refresca si faltan < 60 s para expirar), o
   /// `null` si no hay sesión. En `dev-bypass` devuelve el sub de prueba.

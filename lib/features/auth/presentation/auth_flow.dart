@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/auth/auth_session.dart';
+import '../../../core/auth/cognito_auth_repository.dart'
+    show NewPasswordChallengeInfo;
 import '../../../core/network/api_client.dart';
 import 'screens/login_screen.dart';
 import 'screens/new_password_screen.dart';
@@ -45,6 +47,7 @@ class _AuthFlowState extends State<AuthFlow> {
   _Step _step = _Step.login;
   String _email = '';
   String? _notice;
+  bool _requiresName = false;
   late Key _noticeKey = widget.noticeKey;
 
   @override
@@ -77,6 +80,18 @@ class _AuthFlowState extends State<AuthFlow> {
 
   @override
   Widget build(BuildContext context) {
+    // Atrás en Android desde registro/verificación/contraseña nueva vuelve
+    // al login en vez de cerrar la app.
+    return PopScope(
+      canPop: _step == _Step.login,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _go(_Step.login);
+      },
+      child: _buildStep(),
+    );
+  }
+
+  Widget _buildStep() {
     switch (_step) {
       case _Step.signUp:
         return SignUpScreen(
@@ -98,6 +113,7 @@ class _AuthFlowState extends State<AuthFlow> {
         return NewPasswordScreen(
           authSession: _session,
           email: _email,
+          requiresName: _requiresName,
           onAuthenticated: widget.onAuthenticated,
           onBack: () => _go(_Step.login),
         );
@@ -110,8 +126,13 @@ class _AuthFlowState extends State<AuthFlow> {
           onAuthenticated: widget.onAuthenticated,
           onGoToSignUp: () => _go(_Step.signUp),
           onNeedsVerification: (email) => _goVerify(email, resend: true),
-          onNewPasswordRequired: (email) =>
-              _go(_Step.newPassword, email: email),
+          onNewPasswordRequired: (email) {
+            final auth = widget.authRepository;
+            _requiresName =
+                auth is NewPasswordChallengeInfo &&
+                (auth as NewPasswordChallengeInfo).newPasswordRequiresName;
+            _go(_Step.newPassword, email: email);
+          },
         );
     }
   }
