@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'core/auth/dev_auth_local_datasource.dart';
-import 'core/auth/dev_login_screen.dart';
+import 'core/auth/auth_bootstrap.dart';
+import 'core/auth/auth_repository.dart';
+import 'core/config/env.dart';
 import 'core/network/api_client.dart';
 import 'features/diary/data/repositories/diary_repository_impl.dart';
 import 'features/diary/domain/repositories/diary_repository.dart';
@@ -35,16 +36,17 @@ void main() {
 ///
 /// La composición de dependencias sigue siendo manual y explícita (sin
 /// get_it/riverpod todavía, ver `ARCHITECTURE.md`): se arma un único
-/// [ApiClient] compartido (`core/network`) y se inyecta en los
-/// repositorios reales de cada feature (`passport`, `scan`,
-/// `shop_directory`).
+/// [AuthRepository] y un único [ApiClient] compartido (`core/network`)
+/// que se inyecta en los repositorios reales de cada feature.
 ///
-/// Antes de mostrar cualquier pantalla real, hace de gate un "dev
-/// login" temporal (ver `core/auth/dev_auth_local_datasource.dart`) —
-/// mientras no exista login real, el backend exige un
-/// `X-Auth-User-Sub` que hoy sólo puede venir de ahí.
+/// Modo `dev-bypass` (solo `--dart-define=AUTH_MODE=dev-bypass`, nunca en
+/// release): entra directo a la app. Modo `cognito`: sin sesión guardada
+/// muestra un aviso; las pantallas de login/registro son TASK-017.
 class CoffeePassportApp extends StatelessWidget {
-  const CoffeePassportApp({super.key});
+  const CoffeePassportApp({super.key, this.authRepository});
+
+  /// Inyectable en tests; por defecto se crea según `Env.authMode`.
+  final AuthRepository? authRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -58,46 +60,54 @@ class CoffeePassportApp extends StatelessWidget {
         scaffoldBackgroundColor: PassportColors.background,
         useMaterial3: true,
       ),
-      home: const _AppRoot(),
+      home: _AppRoot(injected: authRepository),
     );
   }
 }
 
-/// Decide si mostrar el dev-login o la app real, según si ya hay un
-/// `sub` de prueba guardado.
 class _AppRoot extends StatefulWidget {
-  const _AppRoot();
+  const _AppRoot({this.injected});
+
+  final AuthRepository? injected;
 
   @override
   State<_AppRoot> createState() => _AppRootState();
 }
 
 class _AppRootState extends State<_AppRoot> {
-  final _authDatasource = DevAuthLocalDatasource();
-  late Future<String?> _devSubFuture = _authDatasource.getDevSub();
+  late final AuthRepository authRepository =
+      widget.injected ?? createAuthRepository();
+  late final Future<String?> _token = authRepository
+      .currentAccessToken()
+      .catchError((_) => null);
 
   @override
   Widget build(BuildContext context) {
+    if (Env.authMode == Env.modeDevBypass) {
+      return _HomeTabs(authRepository: authRepository);
+    }
     return FutureBuilder<String?>(
-      future: _devSubFuture,
+      future: _token,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        final sub = snapshot.data;
-        if (sub == null) {
-          return DevLoginScreen(
-            datasource: _authDatasource,
-            onLoggedIn: (_) {
-              setState(() {
-                _devSubFuture = _authDatasource.getDevSub();
-              });
-            },
+        if (snapshot.data == null) {
+          return const Scaffold(
+            body: Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Inicia sesión para continuar (pantalla de acceso pendiente).',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
           );
         }
-        return const _HomeTabs();
+        return _HomeTabs(authRepository: authRepository);
       },
     );
   }
@@ -109,14 +119,18 @@ class _AppRootState extends State<_AppRoot> {
 /// navegación necesario para poder probarlas todas desde un solo
 /// build.
 class _HomeTabs extends StatefulWidget {
-  const _HomeTabs();
+  const _HomeTabs({required this.authRepository});
+
+  final AuthRepository authRepository;
 
   @override
   State<_HomeTabs> createState() => _HomeTabsState();
 }
 
 class _HomeTabsState extends State<_HomeTabs> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient = ApiClient(
+    authRepository: widget.authRepository,
+  );
   late final PassportRepository _passportRepository = PassportRepositoryImpl(
     apiClient: _apiClient,
   );

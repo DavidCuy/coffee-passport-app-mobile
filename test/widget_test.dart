@@ -1,4 +1,4 @@
-// Smoke test de la app real (post dev-login).
+// Smoke test de la app real (con sesión inyectada).
 //
 // Cubre el flujo mínimo que no depende de tener `coffee-passport-backend`
 // corriendo: completar el "dev login" temporal (ver
@@ -11,36 +11,29 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
-import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:coffee_passport_app/core/auth/auth_repository.dart';
 
 import 'package:coffee_passport_app/main.dart';
 
-void main() {
-  setUp(() {
-    // Reemplaza el backend real de shared_preferences por uno en
-    // memoria, vacío en cada test, para que el "dev login" siempre
-    // arranque sin `sub` guardado.
-    SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.empty();
-  });
+/// Sesión ya iniciada: evita Cognito real en tests.
+class _SignedInAuth implements AuthRepository {
+  @override
+  Future<String?> currentAccessToken() async => 'test-token';
 
-  testWidgets('pide dev login y luego navega a Escanear', (
+  @override
+  noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+void main() {
+
+  testWidgets('con sesión navega a Escanear', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const CoffeePassportApp());
-    await tester.pumpAndSettle();
-
-    // Sin `sub` guardado, debe mostrar el dev-login temporal primero.
-    expect(find.text('Dev login (temporal)'), findsOneWidget);
-    expect(find.byKey(const Key('dev_login_sub_input')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('dev_login_submit_button')));
+    await tester.pumpWidget(CoffeePassportApp(authRepository: _SignedInAuth()));
     await tester.pumpAndSettle();
 
     // Ya logueado (modo dev), debe mostrar la navegación de las 3
     // pantallas reales con la pestaña "Pasaporte" activa por defecto.
-    expect(find.text('Dev login (temporal)'), findsNothing);
     expect(find.byType(NavigationBar), findsOneWidget);
 
     // Navega a "Escanear" y verifica los widget keys obligatorios de
@@ -61,26 +54,23 @@ void main() {
   testWidgets('la pantalla de Pasaporte no truena sin backend disponible', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const CoffeePassportApp());
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('dev_login_submit_button')));
+    await tester.pumpWidget(CoffeePassportApp(authRepository: _SignedInAuth()));
     await tester.pumpAndSettle();
 
     // Sin `coffee-passport-backend` corriendo en el entorno de test,
     // GET /passport falla — la pantalla debe caer en su estado de
     // error explícito (no un unhandled exception).
-    expect(find.textContaining('No se pudo cargar tu pasaporte'), findsOneWidget);
+    expect(
+      find.textContaining('No se pudo cargar tu pasaporte'),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
     'la pantalla de Laboratorio muestra sus 3 sub-tabs y no truena sin '
     'backend disponible',
     (WidgetTester tester) async {
-      await tester.pumpWidget(const CoffeePassportApp());
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('dev_login_submit_button')));
+      await tester.pumpWidget(CoffeePassportApp(authRepository: _SignedInAuth()));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('nav_lab_tab')));

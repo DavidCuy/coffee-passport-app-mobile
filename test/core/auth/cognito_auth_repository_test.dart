@@ -41,6 +41,9 @@ class FakeGateway implements CognitoGateway {
   }
 
   @override
+  Future<AuthTokens> completeNewPassword(String newPassword) async => next;
+
+  @override
   Future<void> signUp(String email, String password, Map<String, String> attrs) async {
     lastSignUpAttrs = {'email': email, ...attrs};
     if (signUpError != null) throw signUpError!;

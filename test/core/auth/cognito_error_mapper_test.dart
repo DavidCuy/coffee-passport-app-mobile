@@ -2,7 +2,6 @@
 // `mapCognitoException(Object) -> AuthErrorCode` en cognito_auth_repository.dart.
 import 'dart:io';
 
-import 'package:amazon_cognito_identity_dart_2/cognito.dart';
 import 'package:coffee_passport_app/core/auth/auth_repository.dart';
 import 'package:coffee_passport_app/core/auth/cognito_auth_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
