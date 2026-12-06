@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'core/auth/auth_bootstrap.dart';
 import 'core/auth/auth_repository.dart';
+import 'features/auth/presentation/auth_flow.dart';
 import 'core/config/env.dart';
 import 'core/network/api_client.dart';
 import 'features/diary/data/repositories/diary_repository_impl.dart';
@@ -41,7 +42,8 @@ void main() {
 ///
 /// Modo `dev-bypass` (solo `--dart-define=AUTH_MODE=dev-bypass`, nunca en
 /// release): entra directo a la app. Modo `cognito`: sin sesión guardada
-/// muestra un aviso; las pantallas de login/registro son TASK-017.
+/// muestra el flujo de acceso (`AuthFlow`); si la sesión expira en cualquier
+/// llamada, `ApiClient.onSessionExpired` devuelve al login con un aviso.
 class CoffeePassportApp extends StatelessWidget {
   const CoffeePassportApp({super.key, this.authRepository});
 
@@ -74,42 +76,103 @@ class _AppRoot extends StatefulWidget {
   State<_AppRoot> createState() => _AppRootState();
 }
 
+enum _AuthStatus { loading, signedOut, signedIn }
+
 class _AppRootState extends State<_AppRoot> {
-  late final AuthRepository authRepository =
-      widget.injected ?? createAuthRepository();
-  late final Future<String?> _token = authRepository
-      .currentAccessToken()
-      .catchError((_) => null);
+  AuthRepository? _auth;
+  Object? _configError;
+  _AuthStatus _status = _AuthStatus.loading;
+  bool _sessionExpired = false;
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      _auth = widget.injected ?? createAuthRepository();
+    } on StateError catch (e) {
+      // Falta configuración de Cognito (--dart-define).
+      _configError = e;
+      return;
+    }
+    _resolveInitialSession();
+  }
+
+  Future<void> _resolveInitialSession() async {
+    // dev-bypass entra directo: las suites E2E no esperan pantalla de acceso.
+    if (Env.authMode == Env.modeDevBypass) {
+      _status = _AuthStatus.signedIn;
+      return;
+    }
+    String? token;
+    try {
+      token = await _auth!.currentAccessToken();
+    } on Object {
+      token = null;
+    }
+    if (!mounted) return;
+    setState(
+      () => _status = token == null
+          ? _AuthStatus.signedOut
+          : _AuthStatus.signedIn,
+    );
+  }
+
+  /// Punto único al que llega `SessionExpiredException` (vía
+  /// `ApiClient.onSessionExpired`): limpia la sesión y vuelve al login.
+  Future<void> _handleSessionExpired() async {
+    if (_status != _AuthStatus.signedIn) return;
+    _status = _AuthStatus.signedOut; // evita doble disparo
+    try {
+      await _auth!.signOut();
+    } on Object {
+      // Igual se vuelve al login.
+    }
+    if (!mounted) return;
+    setState(() => _sessionExpired = true);
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (Env.authMode == Env.modeDevBypass) {
-      return _HomeTabs(authRepository: authRepository);
-    }
-    return FutureBuilder<String?>(
-      future: _token,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (snapshot.data == null) {
-          return const Scaffold(
-            body: Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Inicia sesión para continuar (pantalla de acceso pendiente).',
-                  textAlign: TextAlign.center,
-                ),
-              ),
+    if (_configError != null) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              '${_configError!}',
+              key: const Key('config_error'),
+              textAlign: TextAlign.center,
             ),
-          );
-        }
-        return _HomeTabs(authRepository: authRepository);
-      },
-    );
+          ),
+        ),
+      );
+    }
+    final auth = _auth!;
+    switch (_status) {
+      case _AuthStatus.loading:
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      case _AuthStatus.signedOut:
+        return AuthFlow(
+          // Key por expiración: reinicia el flujo con el aviso.
+          key: ValueKey('auth_flow_$_sessionExpired'),
+          authRepository: auth,
+          notice: _sessionExpired
+              ? 'Tu sesión expiró. Inicia sesión de nuevo.'
+              : null,
+          noticeKey: _sessionExpired
+              ? const Key('auth_session_expired_notice')
+              : const Key('auth_notice'),
+          onAuthenticated: () => setState(() {
+            _sessionExpired = false;
+            _status = _AuthStatus.signedIn;
+          }),
+        );
+      case _AuthStatus.signedIn:
+        return _HomeTabs(
+          authRepository: auth,
+          onSessionExpired: _handleSessionExpired,
+        );
+    }
   }
 }
 
@@ -119,9 +182,10 @@ class _AppRootState extends State<_AppRoot> {
 /// navegación necesario para poder probarlas todas desde un solo
 /// build.
 class _HomeTabs extends StatefulWidget {
-  const _HomeTabs({required this.authRepository});
+  const _HomeTabs({required this.authRepository, this.onSessionExpired});
 
   final AuthRepository authRepository;
+  final VoidCallback? onSessionExpired;
 
   @override
   State<_HomeTabs> createState() => _HomeTabsState();
@@ -130,6 +194,7 @@ class _HomeTabs extends StatefulWidget {
 class _HomeTabsState extends State<_HomeTabs> {
   late final ApiClient _apiClient = ApiClient(
     authRepository: widget.authRepository,
+    onSessionExpired: widget.onSessionExpired,
   );
   late final PassportRepository _passportRepository = PassportRepositoryImpl(
     apiClient: _apiClient,

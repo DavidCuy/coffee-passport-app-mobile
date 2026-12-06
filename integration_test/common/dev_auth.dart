@@ -1,10 +1,10 @@
 // Helper para arrancar los tests E2E ya "logueados", usando el dev-login
 // local del Agente Mobile
-// (`lib/core/auth/dev_auth_local_datasource.dart`).
+// (`DevBypassAuthRepository`, `lib/core/auth/dev_bypass_auth_repository.dart`).
 //
 // Confirmado por el Agente Mobile (2026-07-30):
 //   1. Clave real de almacenamiento: `dev_auth_user_sub`.
-//   2. Mecanismo real: `DevAuthLocalDatasource` usa `SharedPreferencesAsync`
+//   2. Mecanismo real: `DevBypassAuthRepository` usa `SharedPreferencesAsync`
 //      — hay que reemplazar `SharedPreferencesAsyncPlatform.instance` por
 //      `InMemorySharedPreferencesAsync` (no alcanza el mock legacy
 //      `SharedPreferences.setMockInitialValues`).
@@ -34,12 +34,13 @@
 // de `otherSub`, porque nunca se había registrado de verdad. Arreglado
 // acá mandando el header explícito con `package:http` directo (mismo
 // patrón que `shop_review_fixtures.dart`), sin depender del estado
-// mutable de `ApiClient`/`DevAuthLocalDatasource` — comportamiento
+// mutable de `ApiClient`/`DevBypassAuthRepository` — comportamiento
 // idéntico para todo llamador preexistente (siempre coincidía con el
 // login activo), y ahora también correcto para "otro usuario".
 
 import 'dart:convert';
 
+import 'package:coffee_passport_app/core/auth/dev_bypass_auth_repository.dart';
 import 'package:coffee_passport_app/core/config/env.dart';
 import 'package:coffee_passport_app/core/network/api_client.dart';
 import 'package:http/http.dart' as http;
@@ -55,7 +56,7 @@ final String testUserSub =
     'qa-mobile-e2e-${DateTime.now().millisecondsSinceEpoch}';
 
 /// Siembra el estado de "dev login" ANTES de `pumpWidgetAndSettle` para
-/// que la app arranque autenticada, sin pasar por `DevLoginScreen`.
+/// que la app arranque autenticada, en modo `dev-bypass` (sin pantalla de login).
 void seedDevLogin({String? sub}) {
   SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.withData(
     {'dev_auth_user_sub': sub ?? testUserSub},
@@ -99,7 +100,10 @@ Future<void> seedScan(
   required double lat,
   required double lng,
 }) async {
-  final client = ApiClient();
+  final client = ApiClient(
+    authRepository: DevBypassAuthRepository(),
+    authMode: Env.modeDevBypass,
+  );
   try {
     await client.post('/scan', body: {'qr': qrPayload, 'lat': lat, 'lng': lng});
   } finally {

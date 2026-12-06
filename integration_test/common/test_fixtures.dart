@@ -18,10 +18,11 @@
 /// error — el puerto real del backend a mano (`fastapi dev
 /// src/api_local/main_server.py`) es **8000** (su default real).
 /// `Env.apiBaseUrl` (`lib/core/config/env.dart`) fue revertido a
-/// `http://localhost:8000/prod`, alineado acá.
+/// `http://localhost:8000/dev`, alineado acá.
+// Sin uso: las suites leen `Env.apiBaseUrl` (mismo `--dart-define=API_BASE_URL`).
 const String testApiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'http://localhost:8000/prod',
+  defaultValue: 'http://localhost:8000/dev',
 );
 
 /// QR string válido de "Demo 1" (Chapinero, `qr_slug=demo-cafe-uno`),

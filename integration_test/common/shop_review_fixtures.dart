@@ -20,7 +20,7 @@
 // estos helpers necesitan actuar como un `sub` explícito y arbitrario
 // (ej. `otherReviewerSub`, un "otro usuario" que NO es el que está
 // logueado en el `ApiClient` que arma la app vía
-// `DevAuthLocalDatasource`) — usar `ApiClient` real obligaría a pisar el
+// `DevBypassAuthRepository`) — usar `ApiClient` real obligaría a pisar el
 // `sub` guardado en `SharedPreferencesAsync` antes y después de cada
 // llamada, con riesgo real de carreras contra el árbol de widgets ya
 // pumpeado en paralelo. Réplica mínima y explícita de la misma cabecera

@@ -2,7 +2,7 @@
 //
 // Cubre el flujo mínimo que no depende de tener `coffee-passport-backend`
 // corriendo: completar el "dev login" temporal (ver
-// `lib/core/auth/dev_auth_local_datasource.dart`) y navegar entre las 3
+// `DevBypassAuthRepository`) y navegar entre las 3
 // pantallas reales (Pasaporte / Escanear / Cafeterías) verificando que
 // los widget keys que QA necesita están presentes. Las pantallas que sí
 // llaman al backend (Pasaporte, Cafeterías) no deben tronar cuando la

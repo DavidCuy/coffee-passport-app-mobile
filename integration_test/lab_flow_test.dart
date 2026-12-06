@@ -4,7 +4,7 @@
 // Casos de test/e2e/test-matrices/laboratorio.md.
 // Agente QA Mobile — 1ra pasada (EJECUTADA), 2026-08-04.
 //
-// Contra el backend real (`http://localhost:8000/prod`, Docker,
+// Contra el backend real (`http://localhost:8000/dev`, Docker,
 // imagen reconstruida con los endpoints de Laboratorio incluidos).
 // `coffees` está VACÍA A PROPÓSITO (carga manual vía admin, fuera de
 // alcance de este módulo — ver `Base de datos.md`); sólo
